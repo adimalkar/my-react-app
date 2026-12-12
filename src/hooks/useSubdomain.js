@@ -1,27 +1,60 @@
 import { useState, useEffect } from 'react';
 
-export const useSubdomain = () => { 
-    const [subdomain, setSubdomain] = useState(null); 
+const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
 
-    useEffect(() => { 
-        try {
-            const hostname = window.location.hostname; 
-            const parts = hostname.split('.'); 
+export const extractSubdomain = (hostname) => {
+    if (!hostname || typeof hostname !== 'string') {
+        return null;
+    }
 
-            // For client1.yourdomain.com -> 'client1' [cite: 432]
-            if (parts.length > 2) { 
-                setSubdomain(parts[0]); 
-            } else if (hostname.includes('localhost')) { 
-                // Local development [cite: 437]
-                setSubdomain('dev'); // You can change 'dev' to test other subdomains
-            } else {
-                // Root domain [cite: 441]
-                setSubdomain(null); 
-            }
-        } catch (err) { 
-            console.error('Error extracting subdomain:', err); 
+    const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
+    if (!normalized) {
+        return null;
+    }
+
+    // Treat IPv4 and IPv6 hostnames as root hosts rather than subdomains
+    if (IPV4_REGEX.test(normalized) || normalized.includes(':')) {
+        return null;
+    }
+
+    if (normalized === 'localhost') {
+        return 'dev';
+    }
+
+    const parts = normalized.split('.').filter(Boolean);
+
+    // Support local subdomains like admin.localhost or client1.localhost
+    if (parts.length === 2 && parts[1] === 'localhost') {
+        return parts[0];
+    }
+
+    // For client1.yourdomain.com -> 'client1' [cite: 432]
+    if (parts.length > 2) {
+        return parts[0];
+    }
+
+    // Root domain [cite: 441]
+    return null;
+};
+
+const getWindowSubdomain = () => {
+    try {
+        if (typeof window === 'undefined' || !window.location) {
+            return null;
         }
-    }, []); 
+        return extractSubdomain(window.location.hostname);
+    } catch (err) {
+        console.error('Error extracting subdomain:', err);
+        return null;
+    }
+};
 
-    return subdomain; 
+export const useSubdomain = () => {
+    const [subdomain, setSubdomain] = useState(getWindowSubdomain);
+
+    useEffect(() => {
+        setSubdomain(getWindowSubdomain());
+    }, []);
+
+    return subdomain;
 };
