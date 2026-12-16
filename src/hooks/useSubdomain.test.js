@@ -29,9 +29,26 @@ describe('extractSubdomain', () => {
     expect(extractSubdomain('127.0.0.1')).toBeNull();
     expect(extractSubdomain('192.168.1.10')).toBeNull();
     expect(extractSubdomain('::1')).toBeNull();
+    expect(extractSubdomain('[::1]')).toBeNull();
+    expect(extractSubdomain('[2001:db8::1]:8080')).toBeNull();
     expect(extractSubdomain('')).toBeNull();
+    expect(extractSubdomain('   ')).toBeNull();
     expect(extractSubdomain(null)).toBeNull();
     expect(extractSubdomain(undefined)).toBeNull();
+  });
+
+  test('strips explicit port suffixes while preserving IP host exclusions', () => {
+    expect(extractSubdomain('localhost:3000')).toBe('dev');
+    expect(extractSubdomain('admin.localhost:3000')).toBe('admin');
+    expect(extractSubdomain('client1.yourdomain.com:8443')).toBe('client1');
+    expect(extractSubdomain('127.0.0.1:3000')).toBeNull();
+    expect(extractSubdomain('yourdomain.com:3000')).toBeNull();
+  });
+
+  test('rejects malformed hostnames with empty DNS labels', () => {
+    expect(extractSubdomain('..')).toBeNull();
+    expect(extractSubdomain('.admin.yourdomain.com')).toBeNull();
+    expect(extractSubdomain('client1..yourdomain.com')).toBeNull();
   });
 });
 
@@ -75,5 +92,20 @@ describe('useSubdomain', () => {
     setHostname('127.0.0.1');
     const { result } = renderHook(() => useSubdomain());
     expect(result.current).toBeNull();
+  });
+
+  test('returns null if reading window.location throws', () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      get() {
+        throw new Error('Access denied');
+      },
+    });
+
+    const { result } = renderHook(() => useSubdomain());
+    expect(result.current).toBeNull();
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
   });
 });

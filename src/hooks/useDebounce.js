@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 
+// 32-bit signed int max (~24.8 days); larger values overflow setTimeout to 1ms
+const MAX_TIMEOUT_MS = 2147483647;
+
 /**
  * A custom React hook that delays updating a value until a specified delay has passed
  * since the last time the value changed.
@@ -16,7 +19,9 @@ function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(() => value);
 
   useEffect(() => {
-    const safeDelay = Number.isFinite(delay) && delay >= 0 ? delay : 0;
+    const safeDelay = Number.isFinite(delay) && delay >= 0
+      ? Math.min(delay, MAX_TIMEOUT_MS)
+      : 0;
 
     // Update debounced value after delay
     const handler = setTimeout(() => {

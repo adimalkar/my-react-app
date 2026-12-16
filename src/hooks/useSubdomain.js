@@ -1,13 +1,30 @@
 import { useState, useEffect } from 'react';
 
 const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
+const PORT_SUFFIX_REGEX = /^([^:]+):(\d+)$/;
 
 export const extractSubdomain = (hostname) => {
     if (!hostname || typeof hostname !== 'string') {
         return null;
     }
 
-    const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
+    let normalized = hostname.trim().toLowerCase();
+    if (!normalized) {
+        return null;
+    }
+
+    // Treat bracketed IPv6 hosts (e.g. [::1] or [::1]:3000) as root hosts
+    if (normalized.startsWith('[')) {
+        return null;
+    }
+
+    // Strip a single :port suffix if present; unbracketed IPv6 has multiple colons
+    const portMatch = normalized.match(PORT_SUFFIX_REGEX);
+    if (portMatch) {
+        normalized = portMatch[1];
+    }
+
+    normalized = normalized.replace(/\.$/, '');
     if (!normalized) {
         return null;
     }
@@ -21,7 +38,12 @@ export const extractSubdomain = (hostname) => {
         return 'dev';
     }
 
-    const parts = normalized.split('.').filter(Boolean);
+    const parts = normalized.split('.');
+
+    // Reject malformed hostnames containing empty DNS labels (e.g. ".a.com", "a..b.com")
+    if (parts.some((part) => !part)) {
+        return null;
+    }
 
     // Support local subdomains like admin.localhost or client1.localhost
     if (parts.length === 2 && parts[1] === 'localhost') {
