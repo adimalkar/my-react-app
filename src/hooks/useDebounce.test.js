@@ -100,4 +100,12 @@ describe('useDebounce', () => {
     expect(clearTimeoutSpy).toHaveBeenCalled();
     clearTimeoutSpy.mockRestore();
   });
+
+  test('clamps delays larger than 32-bit setTimeout maximum', () => {
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    renderHook(() => useDebounce('test', Number.MAX_SAFE_INTEGER));
+
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 2147483647);
+    setTimeoutSpy.mockRestore();
+  });
 });

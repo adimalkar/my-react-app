@@ -1,20 +1,55 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+const API_URL = 'https://api.credisync.online/api/data';
+
+const getErrorMessage = (err) => {
+    if (err instanceof Error && err.message) {
+        return err.message;
+    }
+    if (typeof err === 'string' && err.trim()) {
+        return err.trim();
+    }
+    return 'Failed to load data';
+};
 
 function DataComponent() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [requestId, setRequestId] = useState(0);
+
+    const handleRetry = useCallback(() => {
+        setLoading(true);
+        setError(null);
+        setRequestId((id) => id + 1);
+    }, []);
 
     useEffect(() => {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         let isMounted = true;
 
-        // Make request to your Python backend [cite: 476]
-        // IMPORTANT: Change this URL to your deployed API's URL
-        fetch('https://api.credisync.online/api/data', controller ? { signal: controller.signal } : undefined)
+        if (typeof fetch !== 'function') {
+            setError('Fetch API is unavailable');
+            setLoading(false);
+            return undefined;
+        }
+
+        let fetchPromise;
+        try {
+            // Make request to your Python backend [cite: 476]
+            // IMPORTANT: Change this URL to your deployed API's URL
+            fetchPromise = fetch(API_URL, controller ? { signal: controller.signal } : undefined);
+        } catch (err) {
+            console.error('Error fetching data:', err);
+            setError(getErrorMessage(err));
+            setLoading(false);
+            return undefined;
+        }
+
+        Promise.resolve(fetchPromise)
             .then(res => {
-                if (!res.ok) {
-                    throw new Error(`HTTP error! status: ${res.status}`);
+                if (!res || !res.ok) {
+                    throw new Error(`HTTP error! status: ${res ? res.status : 'unknown'}`);
                 }
                 return res.json();
             })
@@ -26,12 +61,12 @@ function DataComponent() {
                 }
             })
             .catch(err => {
-                if (err && err.name === 'AbortError') {
+                if (err && err.name === 'AbortError' && !isMounted) {
                     return;
                 }
                 console.error('Error fetching data:', err);
                 if (isMounted) {
-                    setError(err instanceof Error ? err.message : 'Failed to load data');
+                    setError(getErrorMessage(err));
                     setLoading(false);
                 }
             });
@@ -42,10 +77,19 @@ function DataComponent() {
                 controller.abort();
             }
         };
-    }, []);
+    }, [requestId]);
 
     if (loading) return <p>Loading data from Python API...</p>;
-    if (error) return <p role="alert">Failed to load data: {error}</p>;
+    if (error) {
+        return (
+            <div role="alert">
+                <p>Failed to load data: {error}</p>
+                <button type="button" onClick={handleRetry}>
+                    Retry
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div>
