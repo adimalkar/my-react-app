@@ -19,7 +19,7 @@ function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(() => value);
 
   useEffect(() => {
-    const safeDelay = Number.isFinite(delay) && delay >= 0
+    const safeDelay = typeof delay === 'number' && !Number.isNaN(delay) && delay >= 0
       ? Math.min(delay, MAX_TIMEOUT_MS)
       : 0;
 

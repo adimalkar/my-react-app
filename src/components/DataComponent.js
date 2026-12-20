@@ -3,13 +3,25 @@ import { useCallback, useEffect, useState } from 'react';
 const API_URL = 'https://api.credisync.online/api/data';
 
 const getErrorMessage = (err) => {
-    if (err instanceof Error && err.message) {
-        return err.message;
+    if (err && typeof err.message === 'string' && err.message.trim()) {
+        return err.message.trim();
     }
     if (typeof err === 'string' && err.trim()) {
         return err.trim();
     }
-    return 'Failed to load data';
+    return 'Unknown error';
+};
+
+const formatData = (value) => {
+    if (value === undefined) {
+        return 'No data';
+    }
+    try {
+        const serialized = JSON.stringify(value, null, 2);
+        return serialized === undefined ? 'No data' : serialized;
+    } catch {
+        return String(value);
+    }
 };
 
 function DataComponent() {
@@ -51,6 +63,12 @@ function DataComponent() {
                 if (!res || !res.ok) {
                     throw new Error(`HTTP error! status: ${res ? res.status : 'unknown'}`);
                 }
+                if (res.status === 204 || res.status === 205) {
+                    return null;
+                }
+                if (typeof res.json !== 'function') {
+                    throw new Error('Invalid response: missing json parser');
+                }
                 return res.json();
             })
             .then(fetchedData => {
@@ -61,14 +79,12 @@ function DataComponent() {
                 }
             })
             .catch(err => {
-                if (err && err.name === 'AbortError' && !isMounted) {
+                if (!isMounted) {
                     return;
                 }
                 console.error('Error fetching data:', err);
-                if (isMounted) {
-                    setError(getErrorMessage(err));
-                    setLoading(false);
-                }
+                setError(getErrorMessage(err));
+                setLoading(false);
             });
 
         return () => {
@@ -95,7 +111,7 @@ function DataComponent() {
         <div>
             <h3>Data from /api/data:</h3>
             <pre style={{ background: '#eee', padding: '10px' }}>
-                {JSON.stringify(data, null, 2)}
+                {formatData(data)}
             </pre>
         </div>
     );

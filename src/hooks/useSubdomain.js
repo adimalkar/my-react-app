@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 
 const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
 const PORT_SUFFIX_REGEX = /^([^:]+):(\d+)$/;
+const DNS_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const MAX_HOSTNAME_LENGTH = 253;
+const MAX_PORT = 65535;
 
 export const extractSubdomain = (hostname) => {
     if (!hostname || typeof hostname !== 'string') {
@@ -21,11 +24,15 @@ export const extractSubdomain = (hostname) => {
     // Strip a single :port suffix if present; unbracketed IPv6 has multiple colons
     const portMatch = normalized.match(PORT_SUFFIX_REGEX);
     if (portMatch) {
+        const port = Number(portMatch[2]);
+        if (!Number.isInteger(port) || port < 1 || port > MAX_PORT) {
+            return null;
+        }
         normalized = portMatch[1];
     }
 
     normalized = normalized.replace(/\.$/, '');
-    if (!normalized) {
+    if (!normalized || normalized.length > MAX_HOSTNAME_LENGTH) {
         return null;
     }
 
@@ -40,8 +47,8 @@ export const extractSubdomain = (hostname) => {
 
     const parts = normalized.split('.');
 
-    // Reject malformed hostnames containing empty DNS labels (e.g. ".a.com", "a..b.com")
-    if (parts.some((part) => !part)) {
+    // Reject malformed hostnames containing empty or invalid DNS labels (RFC 1123)
+    if (parts.some((part) => !DNS_LABEL_REGEX.test(part))) {
         return null;
     }
 
