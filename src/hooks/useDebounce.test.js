@@ -108,4 +108,21 @@ describe('useDebounce', () => {
     expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 2147483647);
     setTimeoutSpy.mockRestore();
   });
+
+  test('clamps Infinity to max timeout and non-numeric or -Infinity delays to 0ms', () => {
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    const { rerender } = renderHook(
+      ({ value, delay }) => useDebounce(value, delay),
+      { initialProps: { value: 'a', delay: Number.POSITIVE_INFINITY } }
+    );
+    expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 2147483647);
+
+    rerender({ value: 'b', delay: Number.NEGATIVE_INFINITY });
+    expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 0);
+
+    rerender({ value: 'c', delay: '300' });
+    expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 0);
+
+    setTimeoutSpy.mockRestore();
+  });
 });

@@ -39,4 +39,22 @@ describe('reportWebVitals', () => {
     expect(mockMetrics.getLCP).toHaveBeenCalledWith(onPerfEntry);
     expect(mockMetrics.getTTFB).toHaveBeenCalledWith(onPerfEntry);
   });
+
+  test('registers available metrics even when some web-vitals exports are missing', async () => {
+    const originalGetFID = mockMetrics.getFID;
+    mockMetrics.getFID = undefined;
+    const onPerfEntry = jest.fn();
+
+    try {
+      reportWebVitals(onPerfEntry);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(mockMetrics.getCLS).toHaveBeenCalledWith(onPerfEntry);
+      expect(mockMetrics.getFCP).toHaveBeenCalledWith(onPerfEntry);
+      expect(mockMetrics.getLCP).toHaveBeenCalledWith(onPerfEntry);
+      expect(mockMetrics.getTTFB).toHaveBeenCalledWith(onPerfEntry);
+    } finally {
+      mockMetrics.getFID = originalGetFID;
+    }
+  });
 });

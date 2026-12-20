@@ -50,6 +50,26 @@ describe('extractSubdomain', () => {
     expect(extractSubdomain('.admin.yourdomain.com')).toBeNull();
     expect(extractSubdomain('client1..yourdomain.com')).toBeNull();
   });
+
+  test('validates port range boundaries', () => {
+    expect(extractSubdomain('client1.yourdomain.com:1')).toBe('client1');
+    expect(extractSubdomain('client1.yourdomain.com:65535')).toBe('client1');
+    expect(extractSubdomain('client1.yourdomain.com:0')).toBeNull();
+    expect(extractSubdomain('client1.yourdomain.com:65536')).toBeNull();
+    expect(extractSubdomain('client1.yourdomain.com:99999')).toBeNull();
+  });
+
+  test('rejects invalid DNS labels and overlong hostnames', () => {
+    expect(extractSubdomain('-invalid.yourdomain.com')).toBeNull();
+    expect(extractSubdomain('invalid-.yourdomain.com')).toBeNull();
+    expect(extractSubdomain('bad label.yourdomain.com')).toBeNull();
+    expect(extractSubdomain('<script>.yourdomain.com')).toBeNull();
+    expect(extractSubdomain(`${'a'.repeat(64)}.yourdomain.com`)).toBeNull();
+    expect(extractSubdomain(`${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}.com`)).toBeNull();
+    expect(extractSubdomain('my-client-1.yourdomain.com')).toBe('my-client-1');
+    expect(extractSubdomain('a.yourdomain.com')).toBe('a');
+    expect(extractSubdomain('xn--nxasmq6b.yourdomain.com')).toBe('xn--nxasmq6b');
+  });
 });
 
 describe('useSubdomain', () => {

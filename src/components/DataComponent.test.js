@@ -166,4 +166,101 @@ describe('DataComponent', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/Fetch API is unavailable/);
   });
+
+  test('avoids duplicated fallback message for empty or non-Error rejections and supports plain message objects', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    global.fetch = jest.fn(() => Promise.reject(new Error('   ')));
+
+    const { unmount } = render(<DataComponent />);
+    let alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load data: Unknown error/i);
+    expect(alert).not.toHaveTextContent(/Failed to load data: Failed to load data/i);
+    unmount();
+
+    global.fetch = jest.fn(() => Promise.reject({ message: '  Cross-realm error  ' }));
+    render(<DataComponent />);
+    alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load data: Cross-realm error/i);
+    consoleErrorSpy.mockRestore();
+  });
+
+  test('handles 204 No Content and missing json parser safely', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 204,
+      })
+    );
+
+    const { unmount } = render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('null')).toBeInTheDocument();
+    unmount();
+
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+      })
+    );
+    render(<DataComponent />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Invalid response: missing json parser/i);
+    consoleErrorSpy.mockRestore();
+  });
+
+  test('suppresses console error for late non-AbortError rejection after unmount', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    let rejectFetch;
+    global.fetch = jest.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectFetch = reject;
+        })
+    );
+
+    const { unmount } = render(<DataComponent />);
+    unmount();
+
+    rejectFetch(new Error('Late network error'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+  });
+
+  test('renders unserializable and undefined payloads without crashing', async () => {
+    const circular = { name: 'node' };
+    circular.self = circular;
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(circular),
+      })
+    );
+
+    const { unmount } = render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('[object Object]')).toBeInTheDocument();
+    unmount();
+
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(undefined),
+      })
+    );
+    render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('No data')).toBeInTheDocument();
+  });
 });

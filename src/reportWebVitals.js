@@ -1,12 +1,21 @@
 const reportWebVitals = onPerfEntry => {
   if (typeof onPerfEntry === 'function') {
     import('web-vitals')
-      .then(({ getCLS, getFID, getFCP, getLCP, getTTFB }) => {
-        getCLS(onPerfEntry);
-        getFID(onPerfEntry);
-        getFCP(onPerfEntry);
-        getLCP(onPerfEntry);
-        getTTFB(onPerfEntry);
+      .then((vitals) => {
+        if (!vitals) {
+          return;
+        }
+        [
+          vitals.getCLS,
+          vitals.getFID,
+          vitals.getFCP,
+          vitals.getLCP,
+          vitals.getTTFB,
+        ].forEach((metricFn) => {
+          if (typeof metricFn === 'function') {
+            metricFn(onPerfEntry);
+          }
+        });
       })
       .catch(() => {});
   }
