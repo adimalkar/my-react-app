@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
 const PORT_SUFFIX_REGEX = /^([^:]+):(\d+)$/;
 const DNS_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const NUMERIC_LABEL_REGEX = /^\d+$/;
 const MAX_HOSTNAME_LENGTH = 253;
 const MAX_PORT = 65535;
 
@@ -52,6 +53,11 @@ export const extractSubdomain = (hostname) => {
         return null;
     }
 
+    // Reject all-numeric TLDs (e.g. malformed numeric or IP-like hostnames)
+    if (NUMERIC_LABEL_REGEX.test(parts[parts.length - 1])) {
+        return null;
+    }
+
     // Support local subdomains like admin.localhost or client1.localhost
     if (parts.length === 2 && parts[1] === 'localhost') {
         return parts[0];
@@ -79,11 +85,7 @@ const getWindowSubdomain = () => {
 };
 
 export const useSubdomain = () => {
-    const [subdomain, setSubdomain] = useState(getWindowSubdomain);
-
-    useEffect(() => {
-        setSubdomain(getWindowSubdomain());
-    }, []);
+    const [subdomain] = useState(getWindowSubdomain);
 
     return subdomain;
 };

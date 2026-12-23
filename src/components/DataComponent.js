@@ -20,7 +20,11 @@ const formatData = (value) => {
         const serialized = JSON.stringify(value, null, 2);
         return serialized === undefined ? 'No data' : serialized;
     } catch {
-        return String(value);
+        try {
+            return String(value);
+        } catch {
+            return 'Unserializable data';
+        }
     }
 };
 

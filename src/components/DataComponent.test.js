@@ -263,4 +263,44 @@ describe('DataComponent', () => {
     });
     expect(screen.getByText('No data')).toBeInTheDocument();
   });
+
+  test('renders fallback message for circular null-prototype and throwing toString payloads', async () => {
+    const nullProtoCircular = Object.create(null);
+    nullProtoCircular.self = nullProtoCircular;
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(nullProtoCircular),
+      })
+    );
+
+    const { unmount } = render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Unserializable data')).toBeInTheDocument();
+    unmount();
+
+    const hostilePayload = {
+      toJSON() {
+        throw new Error('JSON failed');
+      },
+      toString() {
+        throw new Error('String coercion failed');
+      },
+    };
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(hostilePayload),
+      })
+    );
+    render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Unserializable data')).toBeInTheDocument();
+  });
 });

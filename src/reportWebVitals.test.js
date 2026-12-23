@@ -57,4 +57,20 @@ describe('reportWebVitals', () => {
       mockMetrics.getFID = originalGetFID;
     }
   });
+
+  test('continues registering remaining metrics when one metric collector throws', async () => {
+    mockMetrics.getCLS.mockImplementationOnce(() => {
+      throw new Error('PerformanceObserver unsupported');
+    });
+    const onPerfEntry = jest.fn();
+
+    reportWebVitals(onPerfEntry);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(mockMetrics.getCLS).toHaveBeenCalledWith(onPerfEntry);
+    expect(mockMetrics.getFID).toHaveBeenCalledWith(onPerfEntry);
+    expect(mockMetrics.getFCP).toHaveBeenCalledWith(onPerfEntry);
+    expect(mockMetrics.getLCP).toHaveBeenCalledWith(onPerfEntry);
+    expect(mockMetrics.getTTFB).toHaveBeenCalledWith(onPerfEntry);
+  });
 });

@@ -13,7 +13,11 @@ const reportWebVitals = onPerfEntry => {
           vitals.getTTFB,
         ].forEach((metricFn) => {
           if (typeof metricFn === 'function') {
-            metricFn(onPerfEntry);
+            try {
+              metricFn(onPerfEntry);
+            } catch {
+              // Ignore individual metric registration failures so remaining metrics still run
+            }
           }
         });
       })
