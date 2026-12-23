@@ -70,6 +70,14 @@ describe('extractSubdomain', () => {
     expect(extractSubdomain('a.yourdomain.com')).toBe('a');
     expect(extractSubdomain('xn--nxasmq6b.yourdomain.com')).toBe('xn--nxasmq6b');
   });
+
+  test('rejects hosts with all-numeric TLDs or malformed IP-like labels', () => {
+    expect(extractSubdomain('1234.5678.9012.3456')).toBeNull();
+    expect(extractSubdomain('1.2.3.4.5')).toBeNull();
+    expect(extractSubdomain('client1.123')).toBeNull();
+    expect(extractSubdomain('client1.yourdomain.123')).toBeNull();
+    expect(extractSubdomain('client1.yourdomain.xn--p1ai')).toBe('client1');
+  });
 });
 
 describe('useSubdomain', () => {
@@ -125,7 +133,7 @@ describe('useSubdomain', () => {
 
     const { result } = renderHook(() => useSubdomain());
     expect(result.current).toBeNull();
-    expect(consoleErrorSpy).toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
     consoleErrorSpy.mockRestore();
   });
 });
