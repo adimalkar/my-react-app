@@ -136,4 +136,14 @@ describe('useSubdomain', () => {
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
     consoleErrorSpy.mockRestore();
   });
+
+  test('returns null when window.location is unavailable', () => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: undefined,
+    });
+
+    const { result } = renderHook(() => useSubdomain());
+    expect(result.current).toBeNull();
+  });
 });

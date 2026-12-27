@@ -3,8 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 const API_URL = 'https://api.credisync.online/api/data';
 
 const getErrorMessage = (err) => {
-    if (err && typeof err.message === 'string' && err.message.trim()) {
-        return err.message.trim();
+    try {
+        if (err && typeof err.message === 'string' && err.message.trim()) {
+            return err.message.trim();
+        }
+    } catch {
+        // Ignore throwing message getters and fall back below
     }
     if (typeof err === 'string' && err.trim()) {
         return err.trim();
@@ -64,8 +68,12 @@ function DataComponent() {
 
         Promise.resolve(fetchPromise)
             .then(res => {
+                if (!isMounted) {
+                    return null;
+                }
                 if (!res || !res.ok) {
-                    throw new Error(`HTTP error! status: ${res ? res.status : 'unknown'}`);
+                    const status = res && res.status != null ? res.status : 'unknown';
+                    throw new Error(`HTTP error! status: ${status}`);
                 }
                 if (res.status === 204 || res.status === 205) {
                     return null;
@@ -99,7 +107,7 @@ function DataComponent() {
         };
     }, [requestId]);
 
-    if (loading) return <p>Loading data from Python API...</p>;
+    if (loading) return <p role="status" aria-live="polite">Loading data from Python API...</p>;
     if (error) {
         return (
             <div role="alert">

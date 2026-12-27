@@ -92,4 +92,23 @@ describe('App subdomain routing', () => {
     expect(screen.getByText('acme')).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  test('renders MainApp for dev subdomain and IPv4 hosts', async () => {
+    setHostname('dev.yourdomain.com');
+    const { unmount } = render(<App />);
+    expect(
+      screen.getByRole('heading', { name: /Welcome to the Main Site/i })
+    ).toBeInTheDocument();
+    unmount();
+
+    setHostname('127.0.0.1');
+    render(<App />);
+    expect(
+      screen.getByRole('heading', { name: /Welcome to the Main Site/i })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+  });
 });

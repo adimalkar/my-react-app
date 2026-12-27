@@ -22,7 +22,7 @@ describe('DataComponent', () => {
 
     render(<DataComponent />);
 
-    expect(screen.getByText(/Loading data from Python API.../i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Loading data from Python API.../i);
 
     await waitFor(() => {
       expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
@@ -302,5 +302,90 @@ describe('DataComponent', () => {
       expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
     });
     expect(screen.getByText('Unserializable data')).toBeInTheDocument();
+  });
+
+  test('does not invoke res.json when fetch resolves after unmount', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const jsonMock = jest.fn(() => Promise.resolve({ ignored: true }));
+    let resolveFetch;
+    global.fetch = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const { unmount } = render(<DataComponent />);
+    unmount();
+
+    resolveFetch({
+      ok: true,
+      status: 200,
+      json: jsonMock,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(jsonMock).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+  });
+
+  test('reports unknown status when missing or null and preserves status 0', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    global.fetch = jest.fn(() => Promise.resolve({ ok: false }));
+
+    const { unmount } = render(<DataComponent />);
+    let alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load data: HTTP error! status: unknown/i);
+    unmount();
+
+    global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: null }));
+    const { unmount: unmountNull } = render(<DataComponent />);
+    alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load data: HTTP error! status: unknown/i);
+    unmountNull();
+
+    global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 0 }));
+    render(<DataComponent />);
+    alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load data: HTTP error! status: 0/i);
+    consoleErrorSpy.mockRestore();
+  });
+
+  test('falls back to Unknown error when rejected error message getter throws', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const hostileError = {};
+    Object.defineProperty(hostileError, 'message', {
+      get() {
+        throw new Error('getter exploded');
+      },
+    });
+    global.fetch = jest.fn(() => Promise.reject(hostileError));
+
+    render(<DataComponent />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to load data: Unknown error/i);
+    consoleErrorSpy.mockRestore();
+  });
+
+  test('renders No data when JSON.stringify returns undefined for a non-undefined payload', async () => {
+    const toUndefined = {
+      toJSON() {
+        return undefined;
+      },
+    };
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(toUndefined),
+      })
+    );
+
+    render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/Data from \/api\/data:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('No data')).toBeInTheDocument();
   });
 });
