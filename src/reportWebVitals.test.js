@@ -73,4 +73,29 @@ describe('reportWebVitals', () => {
     expect(mockMetrics.getLCP).toHaveBeenCalledWith(onPerfEntry);
     expect(mockMetrics.getTTFB).toHaveBeenCalledWith(onPerfEntry);
   });
+
+  test('handles missing metric exports and rejected dynamic import gracefully', async () => {
+    const onPerfEntry = jest.fn();
+
+    try {
+      jest.resetModules();
+      jest.doMock('web-vitals', () => null);
+      const nullReportWebVitals = require('./reportWebVitals').default;
+      nullReportWebVitals(onPerfEntry);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(onPerfEntry).not.toHaveBeenCalled();
+
+      jest.resetModules();
+      jest.doMock('web-vitals', () => {
+        throw new Error('Chunk load failed');
+      });
+      const failingReportWebVitals = require('./reportWebVitals').default;
+      failingReportWebVitals(onPerfEntry);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(onPerfEntry).not.toHaveBeenCalled();
+    } finally {
+      jest.resetModules();
+      jest.doMock('web-vitals', () => mockMetrics);
+    }
+  });
 });
