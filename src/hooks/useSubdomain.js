@@ -3,7 +3,7 @@ import { useState } from 'react';
 const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
 const PORT_SUFFIX_REGEX = /^([^:]+):(\d+)$/;
 const DNS_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const NUMERIC_LABEL_REGEX = /^\d+$/;
+const NUMERIC_LABEL_REGEX = /^(?:\d+|0x[0-9a-f]*)$/;
 const MAX_HOSTNAME_LENGTH = 253;
 const MAX_PORT = 65535;
 
@@ -53,7 +53,7 @@ export const extractSubdomain = (hostname) => {
         return null;
     }
 
-    // Reject all-numeric TLDs (e.g. malformed numeric or IP-like hostnames)
+    // Reject all-numeric and hex-numeric TLDs (e.g. malformed or IPv4-like hostnames)
     if (NUMERIC_LABEL_REGEX.test(parts[parts.length - 1])) {
         return null;
     }

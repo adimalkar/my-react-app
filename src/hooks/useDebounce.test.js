@@ -125,4 +125,12 @@ describe('useDebounce', () => {
 
     setTimeoutSpy.mockRestore();
   });
+
+  test('normalizes negative zero delay to positive zero', () => {
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    renderHook(() => useDebounce('value', -0));
+
+    expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 0);
+    setTimeoutSpy.mockRestore();
+  });
 });

@@ -78,6 +78,18 @@ describe('extractSubdomain', () => {
     expect(extractSubdomain('client1.yourdomain.123')).toBeNull();
     expect(extractSubdomain('client1.yourdomain.xn--p1ai')).toBe('client1');
   });
+
+  test('rejects hexadecimal IPv4 notations and hex-numeric TLDs', () => {
+    expect(extractSubdomain('0x7f.0x0.0x0.0x1')).toBeNull();
+    expect(extractSubdomain('0x7f.0x0.0x0.0x1:8080')).toBeNull();
+    expect(extractSubdomain('127.0.0.0x1')).toBeNull();
+    expect(extractSubdomain('127.0.0x1')).toBeNull();
+    expect(extractSubdomain('0X7F.0X0.0X0.0X1')).toBeNull();
+    expect(extractSubdomain('client1.yourdomain.0x1')).toBeNull();
+    expect(extractSubdomain('client1.yourdomain.0x')).toBeNull();
+    expect(extractSubdomain('0x1.yourdomain.com')).toBe('0x1');
+    expect(extractSubdomain('client1.yourdomain.0xzz')).toBe('client1');
+  });
 });
 
 describe('useSubdomain', () => {
