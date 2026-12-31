@@ -388,4 +388,41 @@ describe('DataComponent', () => {
     });
     expect(screen.getByText('No data')).toBeInTheDocument();
   });
+
+  test('renders without AbortController when global AbortController is null or non-callable', async () => {
+    global.AbortController = null;
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ noAbort: true }),
+      })
+    );
+
+    const { unmount } = render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/"noAbort": true/)).toBeInTheDocument();
+    });
+    expect(global.fetch).toHaveBeenCalledWith(expect.any(String), undefined);
+    unmount();
+
+    global.AbortController = {};
+    render(<DataComponent />);
+    await waitFor(() => {
+      expect(screen.getByText(/"noAbort": true/)).toBeInTheDocument();
+    });
+    expect(global.fetch).toHaveBeenLastCalledWith(expect.any(String), undefined);
+  });
+
+  test('renders data section heading at level 2 for valid hierarchy under MainApp h1', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ ok: true }),
+      })
+    );
+
+    render(<DataComponent />);
+    const heading = await screen.findByRole('heading', { level: 2, name: /Data from \/api\/data:/i });
+    expect(heading).toBeInTheDocument();
+  });
 });

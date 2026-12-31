@@ -45,7 +45,7 @@ function DataComponent() {
     }, []);
 
     useEffect(() => {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
         let isMounted = true;
 
         if (typeof fetch !== 'function') {
@@ -121,7 +121,7 @@ function DataComponent() {
 
     return (
         <div>
-            <h3>Data from /api/data:</h3>
+            <h2>Data from /api/data:</h2>
             <pre style={{ background: '#eee', padding: '10px' }}>
                 {formatData(data)}
             </pre>
